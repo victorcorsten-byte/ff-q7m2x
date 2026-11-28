@@ -8,7 +8,8 @@
 <title>Farbfresser</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<style>
+<style>html{-webkit-text-size-adjust:100%;text-size-adjust:100%}</style>
+<style id="lock-style">
 /* Lock screen: one centred card on the game's sky-to-pink ground */
 :root{--sky:#dff1ff;--blush:#ffe9f3;--panel:#fff;--line:#d3dcea;--fg:#1f2a44;--muted:#5d6a85;--accent:#ff5d8f;--error:#c22a5a;color-scheme:light}
 html,body{height:100%;margin:0}
@@ -60,7 +61,20 @@ async function open(bits) {
   const ak = await crypto.subtle.importKey('raw', bits.slice(0, 32), 'AES-CBC', false, ['decrypt']);
   return new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-CBC', iv}, ak, data));
 }
-function show(html) { document.open(); document.write(html); document.close(); }
+// Swap the lock screen for the game inside this same page. The page (and its viewport setting) stays;
+// only the lock screen's style and content are replaced. Scripts are re-created so they run.
+function show(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  document.getElementById('lock-style').remove();
+  document.title = doc.title || 'Farbfresser';
+  for (const el of [...doc.head.children]) {
+    if (el.tagName === 'STYLE' || (el.tagName === 'LINK' && el.rel === 'stylesheet') || el.tagName === 'LINK' && el.rel === 'preconnect') document.head.append(document.importNode(el, true));
+  }
+  document.body.replaceWith(document.importNode(doc.body, true));
+  for (const old of [...document.body.querySelectorAll('script')]) {
+    const s = document.createElement('script'); s.textContent = old.textContent; old.replaceWith(s);
+  }
+}
 
 const form = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
 (async () => {
